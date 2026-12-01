@@ -4,7 +4,7 @@ import { putPublicImage } from "@/lib/r2/server";
 
 // Admin-only folders need a signed-in admin; customer folders are open
 // (customers check out without an account), same as before.
-const ADMIN_FOLDERS = new Set(["products", "designs"]);
+const ADMIN_FOLDERS = new Set(["products", "designs", "reels"]);
 const CUSTOMER_FOLDERS = new Set(["review-uploads", "customer-uploads"]);
 
 // The browser compresses to ~1600px before uploading, so real uploads are a

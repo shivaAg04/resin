@@ -52,3 +52,20 @@ export async function putPublicImage(
   if (!res.ok) throw new Error(`R2 upload failed: ${res.status} ${await res.text()}`);
   return r2PublicUrl(key);
 }
+
+/**
+ * A short-lived signed URL the browser can PUT a file to directly, for files
+ * too big to pass through our own API route (Vercel caps request bodies at
+ * ~4.5 MB). Needs a CORS rule on the bucket allowing PUT from the site.
+ */
+export async function presignPublicUpload(
+  folder: string,
+  name: string,
+  expiresSeconds = 900,
+): Promise<{ uploadUrl: string; publicUrl: string }> {
+  const key = `${R2_FOLDER}/${folder ? `${folder}/` : ""}${name}`;
+  const url = new URL(`https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${process.env.R2_BUCKET}/${key}`);
+  url.searchParams.set("X-Amz-Expires", String(expiresSeconds));
+  const signed = await getClient().sign(url.toString(), { method: "PUT", aws: { signQuery: true } });
+  return { uploadUrl: signed.url, publicUrl: r2PublicUrl(key) };
+}

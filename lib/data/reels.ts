@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { normalizeReelUrl } from "@/lib/utils/instagram";
+import { r2FolderUrlPrefix } from "@/lib/r2/server";
 import type { Reel } from "@/types";
 
 export async function getActiveReels(): Promise<Reel[]> {
@@ -34,16 +35,35 @@ export async function getAllReelsAdmin(): Promise<Reel[]> {
   return data as Reel[];
 }
 
-export async function createReel(url: string, caption: string): Promise<{ reel?: Reel; error?: string }> {
-  const normalized = normalizeReelUrl(url);
-  if (!normalized) return { error: "That doesn't look like an Instagram Reel/post link." };
+/** Only URLs from our own reel uploads are accepted for video/poster. */
+function isOwnReelUpload(url: string | null | undefined): boolean {
+  return !url || url.startsWith(r2FolderUrlPrefix("reels"));
+}
+
+export async function createReel(input: {
+  url?: string;
+  caption?: string;
+  videoUrl?: string;
+  posterUrl?: string;
+}): Promise<{ reel?: Reel; error?: string }> {
+  const rawUrl = input.url?.trim() ?? "";
+  const normalized = rawUrl ? normalizeReelUrl(rawUrl) : null;
+  if (rawUrl && !normalized) return { error: "That doesn't look like an Instagram Reel/post link." };
+  if (!normalized && !input.videoUrl) return { error: "Upload a video or paste an Instagram link." };
+  if (!isOwnReelUpload(input.videoUrl) || !isOwnReelUpload(input.posterUrl)) return { error: "Invalid video upload." };
 
   const supabase = await createClient();
   const { data: existing } = await supabase.from("reels").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
 
   const { data, error } = await supabase
     .from("reels")
-    .insert({ url: normalized, caption: caption.trim() || null, sort_order: (existing?.sort_order ?? -1) + 1 })
+    .insert({
+      url: normalized,
+      caption: input.caption?.trim() || null,
+      video_url: input.videoUrl || null,
+      poster_url: input.posterUrl || null,
+      sort_order: (existing?.sort_order ?? -1) + 1,
+    })
     .select("*")
     .single();
 
@@ -52,6 +72,18 @@ export async function createReel(url: string, caption: string): Promise<{ reel?:
     return { error: "Could not add this reel. Please try again." };
   }
   return { reel: data as Reel };
+}
+
+/** Attaches (or replaces) the uploaded video for an existing reel. */
+export async function setReelVideo(id: string, videoUrl: string, posterUrl: string | null): Promise<{ error?: string }> {
+  if (!videoUrl || !isOwnReelUpload(videoUrl) || !isOwnReelUpload(posterUrl)) return { error: "Invalid video upload." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("reels").update({ video_url: videoUrl, poster_url: posterUrl }).eq("id", id);
+  if (error) {
+    console.error("setReelVideo error", error);
+    return { error: "Could not save the video. Please try again." };
+  }
+  return {};
 }
 
 export async function deleteReel(id: string): Promise<{ error?: string }> {

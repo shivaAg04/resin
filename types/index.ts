@@ -94,7 +94,12 @@ export type ProductInput = {
 
 export interface Reel {
   id: string;
-  url: string;
+  /** Instagram link; optional once a video is uploaded. */
+  url: string | null;
+  /** Uploaded video (R2) played in place on the homepage. */
+  video_url: string | null;
+  /** Cover frame shown before the video plays. */
+  poster_url: string | null;
   caption: string | null;
   is_active: boolean;
   sort_order: number;

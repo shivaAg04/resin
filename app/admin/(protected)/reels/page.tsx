@@ -12,8 +12,9 @@ export default async function AdminReelsPage() {
     <div className="mx-auto max-w-2xl">
       <h1 className="font-display text-2xl font-semibold text-ink">Reels</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        Paste an Instagram Reel or post link to show it on the homepage. Use the arrows or the
-        weight field to set the order, and the toggle to hide a reel without deleting it.
+        Upload a reel&apos;s video (MP4) to play it right on the homepage, three across. A reel
+        without a video falls back to its Instagram embed. Use the arrows or the weight field to set
+        the order, and the toggle to hide a reel without deleting it.
       </p>
 
       <div className="mt-6">

@@ -40,7 +40,7 @@ export async function compressImage(file: File): Promise<Blob> {
 
 /** Compresses a photo and uploads it through /api/uploads. Returns its public URL. */
 export async function uploadImage(
-  folder: "products" | "designs" | "review-uploads" | "customer-uploads",
+  folder: "products" | "designs" | "reels" | "review-uploads" | "customer-uploads",
   file: File,
 ): Promise<{ url?: string; error?: string }> {
   let blob: Blob;

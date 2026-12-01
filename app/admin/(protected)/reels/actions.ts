@@ -7,6 +7,7 @@ import {
   moveReelSortOrder,
   setReelActive,
   setReelSortOrder,
+  setReelVideo,
 } from "@/lib/data/reels";
 
 function revalidateReelPages() {
@@ -14,12 +15,21 @@ function revalidateReelPages() {
   revalidatePath("/");
 }
 
-export async function createReelAction(formData: FormData): Promise<{ error?: string }> {
-  const url = String(formData.get("url") ?? "");
-  const caption = String(formData.get("caption") ?? "");
-  const result = await createReel(url, caption);
+export async function createReelAction(input: {
+  url?: string;
+  caption?: string;
+  videoUrl?: string;
+  posterUrl?: string;
+}): Promise<{ error?: string }> {
+  const result = await createReel(input);
   revalidateReelPages();
   return { error: result.error };
+}
+
+export async function setReelVideoAction(id: string, videoUrl: string, posterUrl: string | null): Promise<{ error?: string }> {
+  const result = await setReelVideo(id, videoUrl, posterUrl);
+  revalidateReelPages();
+  return result;
 }
 
 export async function deleteReelAction(formData: FormData): Promise<void> {
