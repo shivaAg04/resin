@@ -3,7 +3,6 @@ import Image from "next/image";
 import { Mail, MapPin } from "lucide-react";
 import { FacebookIcon, InstagramIcon, WhatsAppIcon } from "@/components/icons/BrandIcons";
 import { buildGenericWhatsAppUrl } from "@/lib/whatsapp";
-import { getActiveCategories } from "@/lib/data/products";
 import { BUSINESS } from "@/lib/legal";
 
 const headingClasses = "text-[11px] font-medium uppercase tracking-[0.2em] text-ink";
@@ -22,13 +21,12 @@ function FooterColumn({ title, links }: { title: string; links: { href: string; 
   );
 }
 
-export async function SiteFooter() {
+export function SiteFooter() {
   const instagramUrl = process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? "#";
   const whatsappUrl = buildGenericWhatsAppUrl();
   const facebookUrl = process.env.NEXT_PUBLIC_FACEBOOK_URL;
   const communityUrl = process.env.NEXT_PUBLIC_WHATSAPP_COMMUNITY_URL;
   const contactEmail = BUSINESS.email;
-  const categories = await getActiveCategories();
 
   const socialIconClasses =
     "flex h-9 w-9 items-center justify-center rounded-full border border-ink/15 text-ink-soft transition-colors hover:border-ink/40 hover:text-ink";
@@ -64,7 +62,7 @@ export async function SiteFooter() {
             title="Shop"
             links={[
               { href: "/products", label: "All Products" },
-              ...categories.slice(0, 6).map((c) => ({ href: `/products?category=${c.slug}`, label: c.name })),
+              { href: "/categories", label: "Shop by Category" },
             ]}
           />
           <FooterColumn

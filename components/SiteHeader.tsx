@@ -6,7 +6,7 @@ import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { MobileNav } from "@/components/MobileNav";
 import { NAV_LINKS } from "@/lib/site/nav";
 
-const navLinkClasses = "text-[13px] tracking-wide text-ink transition-colors hover:text-amber-dark";
+const navLinkClasses = "whitespace-nowrap text-[13px] tracking-wide text-ink transition-colors hover:text-amber-dark";
 
 export function SiteHeader() {
   return (
@@ -14,7 +14,7 @@ export function SiteHeader() {
       <AnnouncementBar />
       <header className="sticky top-0 z-40 border-b border-border-soft/70 bg-cream/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px]">
-          <div className="flex items-center gap-1 lg:w-44">
+          <div className="flex items-center gap-1 lg:w-36">
             <MobileNav />
             <Link href="/" className="flex items-center">
               <Image
@@ -28,7 +28,10 @@ export function SiteHeader() {
             </Link>
           </div>
 
-          <nav aria-label="Main" className="hidden items-center gap-6 xl:gap-8 lg:flex">
+          <nav aria-label="Main" className="hidden items-center gap-5 xl:gap-6 lg:flex">
+            <Link href="/products" className={navLinkClasses}>
+              All Products
+            </Link>
             <Link href="/categories" className={navLinkClasses}>
               Shop by Category
             </Link>
@@ -39,7 +42,7 @@ export function SiteHeader() {
             ))}
           </nav>
 
-          <div className="flex items-center justify-end gap-4 lg:w-44">
+          <div className="flex items-center justify-end gap-4 lg:w-36">
             <Link href="/products" aria-label="Search products" className="text-ink transition-colors hover:text-amber-dark">
               <Search className="h-5 w-5" strokeWidth={1.75} />
             </Link>

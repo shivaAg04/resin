@@ -88,6 +88,13 @@ export function MobileNav() {
 
               <div className="mt-6 flex flex-col gap-3">
                 <Link
+                  href="/products"
+                  onClick={() => setOpen(false)}
+                  className="font-display text-xl text-ink transition-colors hover:text-amber-dark"
+                >
+                  All Products
+                </Link>
+                <Link
                   href="/categories"
                   onClick={() => setOpen(false)}
                   className="font-display text-xl text-ink transition-colors hover:text-amber-dark"
