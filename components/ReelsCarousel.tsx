@@ -5,9 +5,13 @@ import { ChevronLeft, ChevronRight, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils/format";
 import type { Reel } from "@/types";
 
-// Instagram's embed page: a 54px profile header, then the media at 4:5,
-// then likes/comments. We show only the media by clipping the iframe.
+// Instagram's embed page: a 54px profile header, then the media at 4:5 of
+// the iframe's width, then likes/comments. To fill a 9:16 tile with just the
+// media, the iframe is made wider than the tile (so the 4:5 media is as tall
+// as the tile), centred, and shifted up past the header; the tile clips the
+// header, footer and the media's left/right edges.
 const IG_HEADER_PX = 54;
+const IG_WIDTH_PERCENT = (16 / 9 / (5 / 4)) * 100; // ≈142%
 
 /**
  * Homepage reels, 3 across on desktop (2 on mobile), swipe or arrows for
@@ -20,10 +24,32 @@ const IG_HEADER_PX = 54;
 export function ReelsCarousel({ reels }: { reels: Reel[] }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [soundOn, setSoundOn] = useState<string | null>(null);
+  // Bumped whenever the visitor comes back to this tab (e.g. after a reel sent
+  // them to Instagram). Re-mounting the Instagram iframes clears their
+  // "Watch again on Instagram" end screen.
+  const [embedKey, setEmbedKey] = useState(0);
   const shown = reels.filter((r) => r.video_url || r.url);
-  // Instagram only gives us a 4:5 frame, so keep every tile the same shape
-  // unless all reels are our own 9:16 videos.
-  const allVideos = shown.every((r) => r.video_url);
+
+  useEffect(() => {
+    let wasHidden = false;
+    function onVisibility() {
+      if (document.visibilityState === "hidden") wasHidden = true;
+      else if (wasHidden) {
+        wasHidden = false;
+        setEmbedKey((k) => k + 1);
+      }
+    }
+    // pageshow with persisted=true: restored from the back/forward cache.
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) setEmbedKey((k) => k + 1);
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, []);
 
   function scroll(direction: 1 | -1) {
     const track = trackRef.current;
@@ -44,10 +70,7 @@ export function ReelsCarousel({ reels }: { reels: Reel[] }) {
         {shown.map((reel) => (
           <div
             key={reel.id}
-            className={cn(
-              "relative w-[calc((100%-12px)/2)] shrink-0 snap-start overflow-hidden rounded-lg bg-ink/5 sm:w-[calc((100%-24px)/3)]",
-              allVideos ? "aspect-[9/16]" : "aspect-[4/5]",
-            )}
+            className="relative aspect-[9/16] w-[calc((100%-12px)/2)] shrink-0 snap-start overflow-hidden rounded-lg bg-ink/5 sm:w-[calc((100%-24px)/3)]"
           >
             {reel.video_url ? (
               <ReelVideo
@@ -56,7 +79,7 @@ export function ReelsCarousel({ reels }: { reels: Reel[] }) {
                 onToggleSound={() => setSoundOn((current) => (current === reel.id ? null : reel.id))}
               />
             ) : (
-              <InstagramTile url={reel.url!} caption={reel.caption} />
+              <InstagramTile key={embedKey} url={reel.url!} caption={reel.caption} />
             )}
           </div>
         ))}
@@ -85,10 +108,13 @@ function InstagramTile({ url, caption }: { url: string; caption: string | null }
       loading="lazy"
       scrolling="no"
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-      // Shifted up by the header and made taller than the tile so only the
-      // 4:5 media area is visible; the tile clips the rest.
-      style={{ top: -IG_HEADER_PX, height: `calc(100% + ${IG_HEADER_PX + 200}px)` }}
-      className="absolute left-0 w-full border-0"
+      style={{
+        top: -IG_HEADER_PX,
+        left: `${(100 - IG_WIDTH_PERCENT) / 2}%`,
+        width: `${IG_WIDTH_PERCENT}%`,
+        height: `calc(100% + ${IG_HEADER_PX + 200}px)`,
+      }}
+      className="absolute border-0"
     />
   );
 }
