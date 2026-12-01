@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { createPublicClient } from "@/lib/supabase/public";
+import { createCachedPublicClient, createPublicClient } from "@/lib/supabase/public";
+import { getActiveCategories } from "@/lib/data/products";
 import { MOCK_PRODUCTS } from "@/lib/data/mock-products";
 import type { Category } from "@/types";
 
@@ -78,7 +79,7 @@ async function uniqueSlug(supabase: Awaited<ReturnType<typeof createClient>>, ba
   }
 }
 
-export async function createCategory(name: string): Promise<{ category?: Category; error?: string }> {
+export async function createCategory(name: string, isParent = false): Promise<{ category?: Category; error?: string }> {
   const trimmed = name.trim();
   if (!trimmed) return { error: "Category name is required." };
 
@@ -87,7 +88,7 @@ export async function createCategory(name: string): Promise<{ category?: Categor
 
   const { data, error } = await supabase
     .from("categories")
-    .insert({ name: trimmed, slug })
+    .insert({ name: trimmed, slug, is_parent: isParent })
     .select("*")
     .single();
 
@@ -129,13 +130,23 @@ export async function renameCategory(id: string, name: string): Promise<{ catego
 /** Cover image and one-line description shown on the homepage "Shop by Category" cards. */
 export async function updateCategoryDetails(
   id: string,
-  details: { imageUrl: string; description: string },
+  details: { imageUrl: string; description: string; parentId?: string | null },
 ): Promise<{ error?: string }> {
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("categories")
-    .update({ image_url: details.imageUrl || null, description: details.description.trim() || null })
-    .eq("id", id);
+  const update: Record<string, unknown> = {
+    image_url: details.imageUrl || null,
+    description: details.description.trim() || null,
+  };
+  if (details.parentId !== undefined) {
+    if (details.parentId) {
+      // Only a parent category can hold others, and parents don't nest.
+      const { data: parent } = await supabase.from("categories").select("id, is_parent").eq("id", details.parentId).maybeSingle();
+      const { data: self } = await supabase.from("categories").select("is_parent").eq("id", id).maybeSingle();
+      if (!parent?.is_parent || self?.is_parent || details.parentId === id) return { error: "Choose a parent category." };
+    }
+    update.parent_id = details.parentId || null;
+  }
+  const { error } = await supabase.from("categories").update(update).eq("id", id);
   if (error) {
     console.error("updateCategoryDetails error", error);
     return { error: "Could not save category details." };
@@ -242,4 +253,124 @@ export async function setCategoryHomePosition(id: string, position: number): Pro
     return { error: "Could not update category order." };
   }
   return {};
+}
+
+// ------------------------------------------------------------
+// Homepage "Shop by Category" list (admin-controlled)
+// ------------------------------------------------------------
+
+export async function setCategoryInShopGrid(id: string, inGrid: boolean): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  let update: Record<string, unknown> = { in_shop_grid: false };
+  if (inGrid) {
+    const { data: last } = await supabase
+      .from("categories")
+      .select("shop_grid_position")
+      .eq("in_shop_grid", true)
+      .order("shop_grid_position", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    update = { in_shop_grid: true, shop_grid_position: (last?.shop_grid_position ?? -1) + 1 };
+  }
+  const { error } = await supabase.from("categories").update(update).eq("id", id);
+  if (error) {
+    console.error("setCategoryInShopGrid error", error);
+    return { error: "Could not update Shop by Category." };
+  }
+  return {};
+}
+
+/** Swaps an item with its neighbour in the "Shop by Category" order. */
+export async function moveShopGridPosition(id: string, direction: "up" | "down"): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("categories")
+    .select("id, shop_grid_position")
+    .eq("in_shop_grid", true)
+    .order("shop_grid_position", { ascending: true })
+    .order("name", { ascending: true });
+  const list = (data ?? []) as { id: string; shop_grid_position: number }[];
+  const index = list.findIndex((c) => c.id === id);
+  const swapWith = direction === "up" ? index - 1 : index + 1;
+  if (index < 0 || swapWith < 0 || swapWith >= list.length) return {};
+
+  // Renumber everything 0..n so ties from older data can't block a move.
+  const order = list.map((c) => c.id);
+  [order[index], order[swapWith]] = [order[swapWith], order[index]];
+  const results = await Promise.all(
+    order.map((categoryId, position) =>
+      supabase.from("categories").update({ shop_grid_position: position }).eq("id", categoryId),
+    ),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) {
+    console.error("moveShopGridPosition error", failed.error);
+    return { error: "Could not reorder." };
+  }
+  return {};
+}
+
+// ------------------------------------------------------------
+// Public: Shop by Category, /categories and /categories/[slug]
+// ------------------------------------------------------------
+
+async function getActiveCategoryRows(): Promise<Category[]> {
+  const supabase = createCachedPublicClient();
+  const { data, error } = await supabase.from("categories").select("*").eq("is_active", true).order("name");
+  if (error) throw error;
+  return data as Category[];
+}
+
+/** The homepage "Shop by Category" cards, in the admin's order. */
+export async function getShopGridItems(): Promise<Category[]> {
+  try {
+    const supabase = createCachedPublicClient();
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .eq("is_active", true)
+      .eq("in_shop_grid", true)
+      .order("shop_grid_position", { ascending: true })
+      .order("name", { ascending: true });
+    if (error) throw error;
+    return data as Category[];
+  } catch (error) {
+    console.error("getShopGridItems error", error);
+    return [];
+  }
+}
+
+/**
+ * Everything for the /categories page: parent categories that hold at least
+ * one category with products, then the categories that don't sit under an
+ * (active) parent. Categories without active products are left out so no
+ * card leads to an empty page.
+ */
+export async function getCategoryDirectory(): Promise<Category[]> {
+  try {
+    const [all, withProducts] = await Promise.all([getActiveCategoryRows(), getActiveCategories()]);
+    const parentIds = new Set(all.filter((c) => c.is_parent).map((c) => c.id));
+    const parentsInUse = new Set(withProducts.map((c) => c.parent_id).filter((id): id is string => Boolean(id && parentIds.has(id))));
+    const parents = all.filter((c) => c.is_parent && parentsInUse.has(c.id));
+    const loose = withProducts.filter((c) => !c.is_parent && !(c.parent_id && parentIds.has(c.parent_id)));
+    return [...parents, ...loose];
+  } catch (error) {
+    console.error("getCategoryDirectory error", error);
+    return [];
+  }
+}
+
+/** A parent category and its categories that have products (null if not an active parent). */
+export async function getParentCategoryWithChildren(
+  slug: string,
+): Promise<{ parent: Category; children: Category[] } | null> {
+  try {
+    const [all, withProducts] = await Promise.all([getActiveCategoryRows(), getActiveCategories()]);
+    const parent = all.find((c) => c.slug === slug && c.is_parent);
+    if (!parent) return null;
+    return { parent, children: withProducts.filter((c) => c.parent_id === parent.id) };
+  } catch (error) {
+    console.error("getParentCategoryWithChildren error", error);
+    return null;
+  }
 }

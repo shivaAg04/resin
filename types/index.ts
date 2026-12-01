@@ -21,6 +21,12 @@ export interface Category {
   name: string;
   slug: string;
   is_active: boolean;
+  /** A parent groups other categories; it isn't tagged on products. */
+  is_parent: boolean;
+  parent_id: string | null;
+  /** Shown in the homepage "Shop by Category" section, ordered by shop_grid_position. */
+  in_shop_grid: boolean;
+  shop_grid_position: number;
   show_on_home: boolean;
   home_position: number;
   image_url: string | null;

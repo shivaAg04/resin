@@ -23,13 +23,20 @@ export function CategoryRow({
   productCount,
   isFirstOnHome,
   isLastOnHome,
+  parents = [],
+  childCount = 0,
 }: {
   category: Category;
   productCount: number;
   isFirstOnHome: boolean;
   isLastOnHome: boolean;
+  /** Parent categories this one can be placed under. */
+  parents?: Category[];
+  /** For a parent: how many categories sit under it. */
+  childCount?: number;
 }) {
-  const emptyOnHome = category.show_on_home && productCount === 0;
+  const emptyOnHome = !category.is_parent && category.show_on_home && productCount === 0;
+  const [parentId, setParentId] = useState(category.parent_id ?? "");
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(category.name);
   const [saving, setSaving] = useState(false);
@@ -42,7 +49,11 @@ export function CategoryRow({
   async function handleSaveDetails() {
     setSavingDetails(true);
     setDetailsError(null);
-    const result = await updateCategoryDetailsAction(category.id, { imageUrl, description });
+    const result = await updateCategoryDetailsAction(category.id, {
+      imageUrl,
+      description,
+      ...(category.is_parent ? {} : { parentId: parentId || null }),
+    });
     setSavingDetails(false);
     if (result.error) setDetailsError(result.error);
     else setDetailsOpen(false);
@@ -147,6 +158,11 @@ export function CategoryRow({
           </div>
           <span className="font-mono text-xs text-ink-soft/70">{category.code}</span>
           <span className="font-medium text-ink">{category.name}</span>
+          {category.is_parent && (
+            <span className="rounded-full bg-lilac px-2 py-0.5 text-xs font-medium text-amber-dark">
+              Parent · {childCount} {childCount === 1 ? "category" : "categories"}
+            </span>
+          )}
           {!category.is_active && (
             <span
               title="Hidden from the website. Its products still show under All Products and their other categories."
@@ -176,6 +192,7 @@ export function CategoryRow({
               {category.is_active ? "Deactivate" : "Activate"}
             </button>
           </form>
+          {!category.is_parent && (
           <form action={toggleCategoryShowOnHomeAction}>
             <input type="hidden" name="id" value={category.id} />
             <input type="hidden" name="nextShowOnHome" value={String(!category.show_on_home)} />
@@ -190,6 +207,7 @@ export function CategoryRow({
               {category.show_on_home ? "On Home" : "Show on Home"}
             </button>
           </form>
+          )}
           <button
             type="button"
             onClick={() => setDetailsOpen((open) => !open)}
@@ -235,6 +253,26 @@ export function CategoryRow({
               onChange={(imgs) => setImageUrl(imgs[imgs.length - 1] ?? "")}
             />
           </FieldWrapper>
+          {!category.is_parent && (
+            <FieldWrapper label="Parent category" htmlFor={`category-parent-${category.id}`} optional>
+              <select
+                id={`category-parent-${category.id}`}
+                value={parentId}
+                onChange={(e) => setParentId(e.target.value)}
+                className="h-11 w-full rounded-xl border border-border-soft bg-white px-3 text-sm text-ink focus:border-ink focus:outline-none"
+              >
+                <option value="">None — shows on its own</option>
+                {parents.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              {parents.length === 0 && (
+                <p className="mt-1 text-xs text-ink-soft">Create a parent category first (form at the top).</p>
+              )}
+            </FieldWrapper>
+          )}
           <FieldWrapper label="Short description" htmlFor={`category-description-${category.id}`} optional>
             <Input
               id={`category-description-${category.id}`}

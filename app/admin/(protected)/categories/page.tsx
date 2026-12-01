@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { Input } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { CategoryRow } from "@/components/admin/CategoryRow";
+import { ShopGridPanel } from "@/components/admin/ShopGridPanel";
 import { AdminSearchBar } from "@/components/admin/AdminSearchBar";
 import { getActiveProductCountsByCategory, getAllCategories } from "@/lib/data/categories";
 import { createCategoryAction } from "./actions";
@@ -25,6 +26,25 @@ export default async function AdminCategoriesPage(props: PageProps<"/admin/categ
 
   // Computed from the full list, not the search-filtered one, so the
   // up/down arrows' disabled state stays correct while searching.
+  const parents = allCategories.filter((c) => c.is_parent);
+  const childCounts: Record<string, number> = {};
+  for (const c of allCategories) if (c.parent_id) childCounts[c.parent_id] = (childCounts[c.parent_id] ?? 0) + 1;
+
+  // Without a search, group the list: each parent followed by its categories,
+  // then the categories that don't sit under a parent.
+  const parentIds = new Set(parents.map((p) => p.id));
+  const listed: { category: (typeof allCategories)[number]; nested: boolean }[] = search
+    ? categories.map((category) => ({ category, nested: false }))
+    : [
+        ...parents.flatMap((parent) => [
+          { category: parent, nested: false },
+          ...allCategories.filter((c) => c.parent_id === parent.id).map((category) => ({ category, nested: true })),
+        ]),
+        ...allCategories
+          .filter((c) => !c.is_parent && !(c.parent_id && parentIds.has(c.parent_id)))
+          .map((category) => ({ category, nested: false })),
+      ];
+
   const homeOrder = allCategories
     .filter((c) => c.show_on_home)
     .sort((a, b) => a.home_position - b.home_position)
@@ -41,11 +61,24 @@ export default async function AdminCategoriesPage(props: PageProps<"/admin/categ
       </p>
 
       <form action={createCategoryAction} className="mt-6 flex items-center gap-2">
-        <Input name="name" placeholder="e.g. Rodcuts" required className="flex-1" />
+        <Input name="name" placeholder="New category, e.g. Rodcuts" required className="flex-1" />
         <Button type="submit" size="sm">
           <Plus className="h-4 w-4" /> Add
         </Button>
       </form>
+      <form action={createCategoryAction} className="mt-2 flex items-center gap-2">
+        <input type="hidden" name="isParent" value="true" />
+        <Input name="name" placeholder="New parent category, e.g. Pooja Collection" required className="flex-1" />
+        <Button type="submit" size="sm" variant="outline">
+          <Plus className="h-4 w-4" /> Add parent
+        </Button>
+      </form>
+      <p className="mt-1 text-xs text-ink-soft">
+        A parent groups categories. Give it an image from its image button, then open a category&apos;s
+        image button to place it under the parent.
+      </p>
+
+      <ShopGridPanel categories={allCategories} />
 
       <div className="mt-4">
         <AdminSearchBar action="/admin/categories" defaultValue={search} placeholder="Search by name or code..." />
@@ -57,16 +90,19 @@ export default async function AdminCategoriesPage(props: PageProps<"/admin/categ
             {search ? `No categories match "${search}".` : "No categories yet. Add your first one above."}
           </p>
         ) : (
-          categories.map((category) => {
+          listed.map(({ category, nested }) => {
             const homeIndex = homeOrder.indexOf(category.id);
             return (
-              <CategoryRow
-                key={category.id}
-                category={category}
-                productCount={productCounts[category.id] ?? 0}
-                isFirstOnHome={homeIndex <= 0}
-                isLastOnHome={homeIndex === -1 || homeIndex === homeOrder.length - 1}
-              />
+              <div key={category.id} className={nested ? "ml-6 border-l-2 border-lilac pl-2" : undefined}>
+                <CategoryRow
+                  category={category}
+                  productCount={productCounts[category.id] ?? 0}
+                  isFirstOnHome={homeIndex <= 0}
+                  isLastOnHome={homeIndex === -1 || homeIndex === homeOrder.length - 1}
+                  parents={parents}
+                  childCount={childCounts[category.id] ?? 0}
+                />
+              </div>
             );
           })
         )}

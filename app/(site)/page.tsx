@@ -9,12 +9,11 @@ import { CtaBand } from "@/components/home/CtaBand";
 import { HorizontalProductRow } from "@/components/products/HorizontalProductRow";
 import { ReelsRow } from "@/components/ReelsRow";
 import {
-  getActiveCategories,
   getBestsellers,
   getNewArrivals,
   getProductsByCategoryForHome,
 } from "@/lib/data/products";
-import { getHomeCategories } from "@/lib/data/categories";
+import { getHomeCategories, getShopGridItems } from "@/lib/data/categories";
 import { getActiveReels } from "@/lib/data/reels";
 import { getActiveTestimonials } from "@/lib/data/testimonials";
 
@@ -23,7 +22,7 @@ const NEW_ARRIVALS_COUNT = 5;
 export default async function HomePage() {
   const [homeCategories, categories, recentProducts, bestsellers, reels, testimonials] = await Promise.all([
     getHomeCategories(),
-    getActiveCategories(),
+    getShopGridItems(),
     getNewArrivals(12),
     getBestsellers(),
     getActiveReels(),

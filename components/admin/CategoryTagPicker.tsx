@@ -27,7 +27,8 @@ export function CategoryTagPicker({
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {categories.map((category) => {
+          {/* Parent categories only group other categories; products are tagged with the categories themselves. */}
+          {categories.filter((c) => !c.is_parent).map((category) => {
             const selected = selectedIds.includes(category.id);
             return (
               <button

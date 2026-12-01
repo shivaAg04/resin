@@ -6,9 +6,11 @@ import {
   createCategory,
   deleteCategory,
   moveCategoryHomePosition,
+  moveShopGridPosition,
   renameCategory,
   setCategoryActive,
   setCategoryHomePosition,
+  setCategoryInShopGrid,
   setCategoryShowOnHome,
   updateCategoryDetails,
 } from "@/lib/data/categories";
@@ -19,13 +21,29 @@ function revalidateCategoryPages() {
   revalidatePath("/products");
   // Product pages link to their categories, so an inactive one must drop off them too.
   revalidatePath("/products/[slug]", "page");
+  revalidatePath("/categories");
+  revalidatePath("/categories/[slug]", "page");
   revalidateCatalog();
   revalidatePath("/");
 }
 
 export async function createCategoryAction(formData: FormData): Promise<void> {
   const name = String(formData.get("name") ?? "");
-  await createCategory(name);
+  await createCategory(name, formData.get("isParent") === "true");
+  revalidateCategoryPages();
+}
+
+export async function toggleShopGridAction(formData: FormData): Promise<void> {
+  const id = String(formData.get("id"));
+  const next = formData.get("next") === "true";
+  await setCategoryInShopGrid(id, next);
+  revalidateCategoryPages();
+}
+
+export async function moveShopGridAction(formData: FormData): Promise<void> {
+  const id = String(formData.get("id"));
+  const direction = formData.get("direction") === "up" ? "up" : "down";
+  await moveShopGridPosition(id, direction);
   revalidateCategoryPages();
 }
 
@@ -38,7 +56,7 @@ export async function renameCategoryAction(formData: FormData): Promise<void> {
 
 export async function updateCategoryDetailsAction(
   id: string,
-  details: { imageUrl: string; description: string },
+  details: { imageUrl: string; description: string; parentId?: string | null },
 ): Promise<{ error?: string }> {
   const result = await updateCategoryDetails(id, details);
   revalidateCategoryPages();
