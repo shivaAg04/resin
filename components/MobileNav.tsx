@@ -7,11 +7,10 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { NAV_LINKS } from "@/lib/site/nav";
-import type { Category } from "@/types";
 
 const emptySubscribe = () => () => {};
 
-export function MobileNav({ categories }: { categories: Category[] }) {
+export function MobileNav() {
   const [open, setOpen] = useState(false);
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -87,34 +86,14 @@ export function MobileNav({ categories }: { categories: Category[] }) {
                 </button>
               </div>
 
-              <p className="mt-6 text-[11px] font-medium uppercase tracking-[0.2em] text-ink-soft">
-                Shop
-              </p>
-              <div className="mt-3 flex flex-col gap-3">
+              <div className="mt-6 flex flex-col gap-3">
                 <Link
                   href="/categories"
                   onClick={() => setOpen(false)}
                   className="font-display text-xl text-ink transition-colors hover:text-amber-dark"
                 >
-                  All Categories
+                  Shop by Category
                 </Link>
-                <Link
-                  href="/products"
-                  onClick={() => setOpen(false)}
-                  className="font-display text-xl text-ink transition-colors hover:text-amber-dark"
-                >
-                  All Products
-                </Link>
-                {categories.map((category) => (
-                  <Link
-                    key={category.id}
-                    href={`/products?category=${category.slug}`}
-                    onClick={() => setOpen(false)}
-                    className="font-display text-xl text-ink transition-colors hover:text-amber-dark"
-                  >
-                    {category.name}
-                  </Link>
-                ))}
               </div>
 
               <div className="my-6 h-px bg-border-soft" />
