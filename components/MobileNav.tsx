@@ -92,6 +92,13 @@ export function MobileNav({ categories }: { categories: Category[] }) {
               </p>
               <div className="mt-3 flex flex-col gap-3">
                 <Link
+                  href="/categories"
+                  onClick={() => setOpen(false)}
+                  className="font-display text-xl text-ink transition-colors hover:text-amber-dark"
+                >
+                  All Categories
+                </Link>
+                <Link
                   href="/products"
                   onClick={() => setOpen(false)}
                   className="font-display text-xl text-ink transition-colors hover:text-amber-dark"

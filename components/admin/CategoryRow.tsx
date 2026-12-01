@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, ImageIcon, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, ImageIcon, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { FieldWrapper, Input } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { ImageUploader } from "@/components/admin/ImageUploader";
@@ -12,6 +12,7 @@ import {
   moveCategoryHomeAction,
   renameCategoryAction,
   setCategoryHomePositionAction,
+  setParentChildrenAction,
   toggleCategoryActiveAction,
   toggleCategoryShowOnHomeAction,
   updateCategoryDetailsAction,
@@ -25,6 +26,7 @@ export function CategoryRow({
   isLastOnHome,
   parents = [],
   childCount = 0,
+  allCategories = [],
 }: {
   category: Category;
   productCount: number;
@@ -34,7 +36,25 @@ export function CategoryRow({
   parents?: Category[];
   /** For a parent: how many categories sit under it. */
   childCount?: number;
+  /** Every category, so a parent can pick its categories. */
+  allCategories?: Category[];
 }) {
+  const pickable = allCategories.filter((c) => !c.is_parent);
+  const [childrenOpen, setChildrenOpen] = useState(false);
+  const [childIds, setChildIds] = useState<string[]>(() =>
+    pickable.filter((c) => c.parent_id === category.id).map((c) => c.id),
+  );
+  const [savingChildren, setSavingChildren] = useState(false);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
+
+  async function handleSaveChildren() {
+    setSavingChildren(true);
+    setChildrenError(null);
+    const result = await setParentChildrenAction(category.id, childIds);
+    setSavingChildren(false);
+    if (result.error) setChildrenError(result.error);
+    else setChildrenOpen(false);
+  }
   const emptyOnHome = !category.is_parent && category.show_on_home && productCount === 0;
   const [parentId, setParentId] = useState(category.parent_id ?? "");
   const [editing, setEditing] = useState(false);
@@ -182,6 +202,16 @@ export function CategoryRow({
         </div>
 
         <div className="flex items-center gap-1">
+          {category.is_parent && (
+            <button
+              type="button"
+              onClick={() => setChildrenOpen((open) => !open)}
+              aria-expanded={childrenOpen}
+              className="flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-xs font-medium text-cream"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add categories
+            </button>
+          )}
           <form action={toggleCategoryActiveAction}>
             <input type="hidden" name="id" value={category.id} />
             <input type="hidden" name="nextActive" value={String(!category.is_active)} />
@@ -244,6 +274,36 @@ export function CategoryRow({
           </form>
         </div>
       </div>
+
+      {childrenOpen && (
+        <div className="flex flex-col gap-3 border-t border-border-soft/70 p-3">
+          <p className="text-sm font-medium text-ink">Tick the categories that go under {category.name}</p>
+          <div className="grid max-h-72 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
+            {pickable.map((c) => {
+              const otherParent = c.parent_id && c.parent_id !== category.id ? parents.find((p) => p.id === c.parent_id) : undefined;
+              const checked = childIds.includes(c.id);
+              return (
+                <label key={c.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink hover:bg-ink/5">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => setChildIds((ids) => (checked ? ids.filter((id) => id !== c.id) : [...ids, c.id]))}
+                    className="h-4 w-4 accent-ink"
+                  />
+                  <span className="truncate">{c.name}</span>
+                  {otherParent && !checked && <span className="shrink-0 text-xs text-ink-soft">(in {otherParent.name})</span>}
+                  {!c.is_active && <span className="shrink-0 text-xs text-ink-soft">(inactive)</span>}
+                </label>
+              );
+            })}
+          </div>
+          {childrenError && <p className="text-xs text-red-600">{childrenError}</p>}
+          <Button type="button" size="sm" onClick={handleSaveChildren} disabled={savingChildren} className="self-start">
+            {savingChildren && <Loader2 className="h-4 w-4 animate-spin" />}
+            Save ({childIds.length} selected)
+          </Button>
+        </div>
+      )}
 
       {detailsOpen && (
         <div className="flex flex-col gap-3 border-t border-border-soft/70 p-3">

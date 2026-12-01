@@ -255,6 +255,31 @@ export async function setCategoryHomePosition(id: string, position: number): Pro
   return {};
 }
 
+/** Makes exactly `childIds` the categories under this parent (others are released). */
+export async function setParentChildren(parentId: string, childIds: string[]): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { data: parent } = await supabase.from("categories").select("is_parent").eq("id", parentId).maybeSingle();
+  if (!parent?.is_parent) return { error: "Not a parent category." };
+
+  const release = await supabase.from("categories").update({ parent_id: null }).eq("parent_id", parentId);
+  if (release.error) {
+    console.error("setParentChildren release error", release.error);
+    return { error: "Could not save. Please try again." };
+  }
+  if (childIds.length > 0) {
+    const assign = await supabase
+      .from("categories")
+      .update({ parent_id: parentId })
+      .in("id", childIds)
+      .eq("is_parent", false);
+    if (assign.error) {
+      console.error("setParentChildren assign error", assign.error);
+      return { error: "Could not save. Please try again." };
+    }
+  }
+  return {};
+}
+
 // ------------------------------------------------------------
 // Homepage "Shop by Category" list (admin-controlled)
 // ------------------------------------------------------------

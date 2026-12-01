@@ -34,11 +34,14 @@ export async function SiteHeader() {
           <nav aria-label="Main" className="hidden items-center gap-6 xl:gap-8 lg:flex">
             {/* Pure-CSS dropdown: opens on hover and on keyboard focus. */}
             <div className="group relative">
-              <Link href="/products" className={`${navLinkClasses} flex items-center gap-1`}>
+              <Link href="/categories" className={`${navLinkClasses} flex items-center gap-1`}>
                 Shop <ChevronDown className="h-3.5 w-3.5 transition-transform group-hover:rotate-180" />
               </Link>
               <div className="invisible absolute left-1/2 top-full z-50 w-60 -translate-x-1/2 pt-4 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
                 <div className="flex flex-col rounded-2xl border border-border-soft bg-cream p-2 shadow-xl shadow-ink/5">
+                  <Link href="/categories" className="rounded-xl px-4 py-2.5 text-sm text-ink hover:bg-lilac">
+                    All Categories
+                  </Link>
                   <Link href="/products" className="rounded-xl px-4 py-2.5 text-sm text-ink hover:bg-lilac">
                     All Products
                   </Link>

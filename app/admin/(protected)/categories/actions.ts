@@ -11,6 +11,7 @@ import {
   setCategoryActive,
   setCategoryHomePosition,
   setCategoryInShopGrid,
+  setParentChildren,
   setCategoryShowOnHome,
   updateCategoryDetails,
 } from "@/lib/data/categories";
@@ -96,4 +97,10 @@ export async function setCategoryHomePositionAction(formData: FormData): Promise
   if (!Number.isFinite(value)) return;
   await setCategoryHomePosition(id, value);
   revalidateCategoryPages();
+}
+
+export async function setParentChildrenAction(parentId: string, childIds: string[]): Promise<{ error?: string }> {
+  const result = await setParentChildren(parentId, childIds);
+  revalidateCategoryPages();
+  return result;
 }

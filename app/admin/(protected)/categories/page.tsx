@@ -74,8 +74,8 @@ export default async function AdminCategoriesPage(props: PageProps<"/admin/categ
         </Button>
       </form>
       <p className="mt-1 text-xs text-ink-soft">
-        A parent groups categories. Give it an image from its image button, then open a category&apos;s
-        image button to place it under the parent.
+        A parent groups categories: after adding it, press <strong>Add categories</strong> on its row and
+        tick the ones that go inside. Give it a photo from its image button.
       </p>
 
       <ShopGridPanel categories={allCategories} />
@@ -101,6 +101,7 @@ export default async function AdminCategoriesPage(props: PageProps<"/admin/categ
                   isLastOnHome={homeIndex === -1 || homeIndex === homeOrder.length - 1}
                   parents={parents}
                   childCount={childCounts[category.id] ?? 0}
+                  allCategories={allCategories}
                 />
               </div>
             );
